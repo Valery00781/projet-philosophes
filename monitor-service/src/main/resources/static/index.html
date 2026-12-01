@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <title>Moniteur – Dîner des philosophes</title>
+  <style>
+    body { font-family: sans-serif; margin: 2rem; background: #f6f6f6; }
+    table { border-collapse: collapse; background: #fff; min-width: 640px; }
+    th, td { padding: .6rem 1rem; border-bottom: 1px solid #ddd; text-align: left; }
+    .badge { padding: .2rem .7rem; border-radius: 1rem; color: #fff; font-weight: bold; }
+    .THINKING { background: #888; }
+    .HUNGRY   { background: #e69500; }
+    .EATING   { background: #2e9e44; }
+  </style>
+</head>
+<body>
+  <h1>Dîner des philosophes</h1>
+  <p>Mangent en ce moment : <strong id="nbEating">0</strong> · mis à jour : <span id="maj">-</span></p>
+  <table>
+    <thead>
+      <tr><th>Philosophe</th><th>État</th><th>Repas</th><th>Horloge logique</th><th>Historique</th></tr>
+    </thead>
+    <tbody id="rows"></tbody>
+  </table>
+
+  <script>
+    async function refresh() {
+      try {
+        const etats = await (await fetch('/etat')).json();
+        document.getElementById('rows').innerHTML = etats.map(e => `
+          <tr>
+            <td>P${e.philosopherId}</td>
+            <td><span class="badge ${e.state}">${e.state}</span></td>
+            <td>${e.meals}</td>
+            <td>${e.lastClock}</td>
+            <td><a href="/historique/${e.philosopherId}" target="_blank">voir</a></td>
+          </tr>`).join('');
+        document.getElementById('nbEating').textContent = etats.filter(e => e.state === 'EATING').length;
+        document.getElementById('maj').textContent = new Date().toLocaleTimeString();
+      } catch (err) {
+        document.getElementById('maj').textContent = 'moniteur injoignable';
+      }
+    }
+    refresh();
+    setInterval(refresh, 1000);   // rafraîchit toutes les secondes
+  </script>
+</body>
+</html>

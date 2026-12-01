@@ -3,8 +3,17 @@ spring:
     name: philosopher-service
   kafka:
     bootstrap-servers: ${KAFKA_BOOTSTRAP:localhost:9092}
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
+      properties:
+        "[spring.json.add.type.headers]": false
 server:
   port: 8100
 
 philosopher:
   id: 0
+  think-min-ms: 1000
+  think-max-ms: 3000
+  eat-min-ms: 1000
+  eat-max-ms: 2000
