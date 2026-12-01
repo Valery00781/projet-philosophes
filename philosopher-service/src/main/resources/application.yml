@@ -1,0 +1,10 @@
+spring:
+  application:
+    name: philosopher-service
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP:localhost:9092}
+server:
+  port: 8100
+
+philosopher:
+  id: 0

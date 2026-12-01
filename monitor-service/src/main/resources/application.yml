@@ -1,0 +1,7 @@
+spring:
+  application:
+    name: monitor-service
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP:localhost:9092}
+server:
+  port: 9000
