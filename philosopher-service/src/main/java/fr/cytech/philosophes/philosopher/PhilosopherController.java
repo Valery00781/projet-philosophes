@@ -16,13 +16,13 @@ public class PhilosopherController {
         this.clock = clock;
     }
 
-    // GET http://localhost:8100/state
     @GetMapping("/state")
     public Map<String, Object> state() {
         return Map.of(
                 "id", philosopher.getId(),
                 "state", philosopher.getState(),
                 "meals", philosopher.getMeals(),
+                "heldForks", philosopher.getHeldForks(),
                 "logicalClock", clock.current());
     }
 }

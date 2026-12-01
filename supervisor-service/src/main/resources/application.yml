@@ -1,0 +1,9 @@
+spring:
+  application:
+    name: supervisor-service
+server:
+  port: 9100
+
+supervisor:
+  forks: 5              # autant de fourchettes que de philosophes
+  naive-delay-ms: 0     # mettre 300 pour rendre la condition de course visible

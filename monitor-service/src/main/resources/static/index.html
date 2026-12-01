@@ -5,28 +5,37 @@
   <title>Moniteur – Dîner des philosophes</title>
   <style>
     body { font-family: sans-serif; margin: 2rem; background: #f6f6f6; }
-    table { border-collapse: collapse; background: #fff; min-width: 640px; }
+    table { border-collapse: collapse; background: #fff; min-width: 640px; margin-bottom: 1.5rem; }
     th, td { padding: .6rem 1rem; border-bottom: 1px solid #ddd; text-align: left; }
     .badge { padding: .2rem .7rem; border-radius: 1rem; color: #fff; font-weight: bold; }
-    .THINKING { background: #888; }
-    .HUNGRY   { background: #e69500; }
-    .EATING   { background: #2e9e44; }
+    .THINKING { background: #888; } .HUNGRY { background: #e69500; } .EATING { background: #2e9e44; }
+    .libre { color: #2e9e44; font-weight: bold; }
+    #alerte { padding: .8rem 1rem; background: #fde2e2; color: #a40000; border-radius: .5rem; display: none; }
   </style>
 </head>
 <body>
   <h1>Dîner des philosophes</h1>
   <p>Mangent en ce moment : <strong id="nbEating">0</strong> · mis à jour : <span id="maj">-</span></p>
+  <p id="alerte"></p>
+
+  <h2>Philosophes</h2>
   <table>
-    <thead>
-      <tr><th>Philosophe</th><th>État</th><th>Repas</th><th>Horloge logique</th><th>Historique</th></tr>
-    </thead>
+    <thead><tr><th>Philosophe</th><th>État</th><th>Repas</th><th>Horloge logique</th><th>Historique</th></tr></thead>
     <tbody id="rows"></tbody>
+  </table>
+
+  <h2>Fourchettes (vues par le superviseur)</h2>
+  <table>
+    <thead><tr><th>Fourchette</th><th>Détenteur</th></tr></thead>
+    <tbody id="forks"></tbody>
   </table>
 
   <script>
     async function refresh() {
       try {
         const etats = await (await fetch('/etat')).json();
+        const forks = await (await fetch('/fourchettes')).json();
+
         document.getElementById('rows').innerHTML = etats.map(e => `
           <tr>
             <td>P${e.philosopherId}</td>
@@ -35,14 +44,33 @@
             <td>${e.lastClock}</td>
             <td><a href="/historique/${e.philosopherId}" target="_blank">voir</a></td>
           </tr>`).join('');
-        document.getElementById('nbEating').textContent = etats.filter(e => e.state === 'EATING').length;
+
+        document.getElementById('forks').innerHTML = forks.map(f => `
+          <tr>
+            <td>F${f.fork}</td>
+            <td class="${f.holder === 'libre' ? 'libre' : ''}">${f.holder === 'libre' ? 'libre' : 'P' + f.holder}</td>
+          </tr>`).join('');
+
+        // Suspicion de violation : deux voisins EATING en même temps
+        const n = etats.length;
+        const eating = new Set(etats.filter(e => e.state === 'EATING').map(e => e.philosopherId));
+        const conflits = [];
+        for (let i = 0; i < n; i++) {
+          const voisin = (i + 1) % n;
+          if (n > 1 && eating.has(i) && eating.has(voisin)) conflits.push(`P${i} et P${voisin} (F${voisin})`);
+        }
+        const alerte = document.getElementById('alerte');
+        alerte.style.display = conflits.length ? 'block' : 'none';
+        alerte.textContent = 'Voisins qui mangent en même temps : ' + conflits.join(', ');
+
+        document.getElementById('nbEating').textContent = eating.size;
         document.getElementById('maj').textContent = new Date().toLocaleTimeString();
       } catch (err) {
         document.getElementById('maj').textContent = 'moniteur injoignable';
       }
     }
     refresh();
-    setInterval(refresh, 1000);   // rafraîchit toutes les secondes
+    setInterval(refresh, 1000);
   </script>
 </body>
 </html>

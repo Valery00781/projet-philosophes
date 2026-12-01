@@ -13,7 +13,12 @@ server:
 
 philosopher:
   id: 0
+  count: 5                          # nombre total de philosophes (= de fourchettes)
+  mode: supervisor                  # free = section 1 ; supervisor = section 2
+  supervisor-url: http://localhost:9100
   think-min-ms: 1000
   think-max-ms: 3000
   eat-min-ms: 1000
   eat-max-ms: 2000
+  retry-ms: 200                     # délai avant de redemander une fourchette refusée
+  pause-between-forks-ms: 0         # mettre 2000 pour provoquer l'interblocage
