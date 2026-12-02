@@ -9,6 +9,9 @@ x-spring-env: &spring-env
   EUREKA_URL: http://eureka-server:8761/eureka/      # Eureka vu depuis le réseau Docker
   EUREKA_INSTANCE_PREFER_IP_ADDRESS: "true"          # s'inscrire avec l'IP du conteneur
   JAVA_TOOL_OPTIONS: "-Xmx160m -XX:+UseSerialGC -XX:TieredStopAtLevel=1"
+  PHILOSOPHER_MODE: ${MODE:-distributed}
+  PHILOSOPHER_GLOBAL_ORDER: ${GLOBAL_ORDER:-true}
+  PHILOSOPHER_PAUSE_BETWEEN_FORKS_MS: ${PAUSE:-0}
 
 x-philosopher: &philosopher
   build: ./philosopher-service

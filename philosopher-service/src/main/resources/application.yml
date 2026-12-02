@@ -8,21 +8,26 @@ spring:
       value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
       properties:
         "[spring.json.add.type.headers]": false
+    consumer:
+      auto-offset-reset: latest     # messages lus comme du texte, convertis par DistributedForks
+
 server:
   port: 8100
 
 philosopher:
   id: 0
   count: 5                          # nombre total de philosophes (= de fourchettes)
-  mode: pair                  # free = section 1 ; supervisor = section 2
+  mode: pair                        # free = 1 ; supervisor = 2 ; pair = 3.1/3.2 ; distributed = 3.3
   supervisor-url: http://supervisor-service     # un NOM, plus d'adresse en dur
   think-min-ms: 1000
   think-max-ms: 3000
   eat-min-ms: 1000
   eat-max-ms: 2000
   retry-ms: 200                     # délai avant de redemander une fourchette refusée
-  pause-between-forks-ms: 0         # mettre 2000 pour provoquer l'interblocage
+  pause-between-forks-ms: 0         # mettre 1000-2000 pour provoquer l'interblocage
   unavailable-backoff-ms: 2000      # attente après un fallback (superviseur indisponible)
+  start-delay-ms: 8000              # 3.3 : attente que tous les philosophes écoutent Kafka
+  global-order: true                # 3.3 : plus petite fourchette d'abord (anti-interblocage)
 
 eureka:
   client:

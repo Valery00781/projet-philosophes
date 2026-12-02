@@ -36,10 +36,7 @@ public class MonitorService {
             log.warn("[MONITOR] P{} : événement ancien ignoré (horloge {} <= {})", id, e.logicalClock(), lastClock);
             return;
         }
-        // Saut d'horloge = des événements manquent
-        if (old != null && e.logicalClock() != lastClock + 1) {
-            log.warn("[MONITOR] P{} : {} événement(s) manquant(s)", id, e.logicalClock() - lastClock - 1);
-        }
+         
 
         history.computeIfAbsent(id, k -> new ArrayList<>()).add(e);
 

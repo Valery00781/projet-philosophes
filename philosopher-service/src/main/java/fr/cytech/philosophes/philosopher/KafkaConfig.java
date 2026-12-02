@@ -14,4 +14,9 @@ public class KafkaConfig {
     public NewTopic philoEvents() {
         return TopicBuilder.name(TOPIC).partitions(3).replicas(1).build();
     }
+
+    @Bean
+    public NewTopic forkMessages() {
+        return TopicBuilder.name(DistributedForks.TOPIC).partitions(5).replicas(1).build();
+    }
 }
