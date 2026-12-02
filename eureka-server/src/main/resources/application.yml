@@ -1,0 +1,17 @@
+spring:
+  application:
+    name: eureka-server
+server:
+  port: 8761
+
+eureka:
+  client:
+    register-with-eureka: false   # l'annuaire ne s'inscrit pas dans lui-même
+    fetch-registry: false
+  server:
+    enable-self-preservation: false   # en local : retirer vite les services arrêtés
+
+logging:
+  level:
+    com.netflix.eureka: OFF
+    com.netflix.discovery: OFF

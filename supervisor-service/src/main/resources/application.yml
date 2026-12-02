@@ -8,3 +8,12 @@ supervisor:
   forks: 5
   naive-delay-ms: 0     # 300 pour rendre les conditions de course visibles
   lock: true            # true = section 3.2 (verrou) ; false = section 3.1 (sans verrou)
+
+eureka:
+  client:
+    service-url:
+      defaultZone: ${EUREKA_URL:http://localhost:8761/eureka/}
+    registry-fetch-interval-seconds: 5        # rafraîchit sa copie de l'annuaire toutes les 5 s
+  instance:
+    lease-renewal-interval-in-seconds: 5      # heartbeat toutes les 5 s
+    lease-expiration-duration-in-seconds: 15  # retiré de l'annuaire après 15 s sans nouvelles

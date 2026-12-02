@@ -15,10 +15,19 @@ philosopher:
   id: 0
   count: 5                          # nombre total de philosophes (= de fourchettes)
   mode: pair                  # free = section 1 ; supervisor = section 2
-  supervisor-url: http://localhost:9100
+  supervisor-url: http://supervisor-service     # un NOM, plus d'adresse en dur
   think-min-ms: 1000
   think-max-ms: 3000
   eat-min-ms: 1000
   eat-max-ms: 2000
   retry-ms: 200                     # délai avant de redemander une fourchette refusée
   pause-between-forks-ms: 0         # mettre 2000 pour provoquer l'interblocage
+
+eureka:
+  client:
+    service-url:
+      defaultZone: ${EUREKA_URL:http://localhost:8761/eureka/}
+    registry-fetch-interval-seconds: 5        # rafraîchit sa copie de l'annuaire toutes les 5 s
+  instance:
+    lease-renewal-interval-in-seconds: 5      # heartbeat toutes les 5 s
+    lease-expiration-duration-in-seconds: 15  # retiré de l'annuaire après 15 s sans nouvelles

@@ -13,4 +13,12 @@ spring:
 server:
   port: 9000
 monitor:
-  supervisor-url: http://localhost:9100
+  supervisor-url: http://supervisor-service
+eureka:
+  client:
+    service-url:
+      defaultZone: ${EUREKA_URL:http://localhost:8761/eureka/}
+    registry-fetch-interval-seconds: 5        # rafraîchit sa copie de l'annuaire toutes les 5 s
+  instance:
+    lease-renewal-interval-in-seconds: 5      # heartbeat toutes les 5 s
+    lease-expiration-duration-in-seconds: 15  # retiré de l'annuaire après 15 s sans nouvelles
