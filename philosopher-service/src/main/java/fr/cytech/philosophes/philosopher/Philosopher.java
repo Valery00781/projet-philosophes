@@ -23,7 +23,7 @@ public class Philosopher {
     public enum State { THINKING, HUNGRY, EATING }
 
     private final int id, n;
-    private final String mode;                    // "free" (section 1) ou "supervisor" (section 2)
+    private final String mode;   // free (section 1) | supervisor (section 2) | pair (sections 3.1 / 3.2)
     private final int thinkMin, thinkMax, eatMin, eatMax;
     private final long retryMs, pauseBetweenForksMs;
     private final LamportClock clock;
@@ -49,7 +49,7 @@ public class Philosopher {
                        SupervisorClient supervisor) {
         this.id = id;
         this.n = n;
-        this.mode = mode;
+        this.mode = mode.toLowerCase();
         this.thinkMin = thinkMin;
         this.thinkMax = thinkMax;
         this.eatMin = eatMin;
@@ -75,32 +75,53 @@ public class Philosopher {
 
                 state = State.HUNGRY;
                 emit(EventType.HUNGRY);
-
-                if (useSupervisor()) {
-                    acquire(leftFork());                // 1re fourchette
-                    Thread.sleep(pauseBetweenForksMs);  // > 0 pour provoquer l'interblocage
-                    acquire(rightFork());               // 2e fourchette (en gardant la 1re !)
-                }
+                acquireForks();
 
                 state = State.EATING;
                 emit(EventType.EATING);
                 sleepRandom(eatMin, eatMax);
 
                 meals.incrementAndGet();
-                emit(EventType.DONE);                   // DONE avant de rendre les fourchettes
-
-                if (useSupervisor()) {
-                    release(rightFork());
-                    release(leftFork());
-                }
+                emit(EventType.DONE);
+                releaseForks();
             }
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
         }
     }
 
-    // Demande naïve : "elle est libre ?" puis "je la prends", et on recommence tant que c'est non
-    private void acquire(int fork) throws InterruptedException {
+    // ===================== Obtenir les fourchettes selon le mode =====================
+
+    private void acquireForks() throws InterruptedException {
+        switch (mode) {
+            case "supervisor" -> {                     // section 2 : une par une
+                acquireOne(leftFork());
+                Thread.sleep(pauseBetweenForksMs);
+                acquireOne(rightFork());
+            }
+            case "pair" -> acquirePair();              // sections 3.1 / 3.2 : les deux d'un coup
+            default -> { }                             // free : aucune fourchette
+        }
+    }
+
+    private void releaseForks() {
+        try {
+            switch (mode) {
+                case "supervisor" -> {
+                    supervisor.release(rightFork(), id);
+                    supervisor.release(leftFork(), id);
+                }
+                case "pair" -> supervisor.releasePair(id);
+                default -> { }
+            }
+        } catch (RestClientException e) {
+            log.warn("[P{}] impossible de rendre les fourchettes : {}", id, e.getMessage());
+        }
+        heldForks.clear();
+    }
+
+    // Section 2 : "elle est libre ?" puis "je la prends"
+    private void acquireOne(int fork) throws InterruptedException {
         while (running) {
             try {
                 if (supervisor.isAvailable(fork) && supervisor.take(fork, id)) {
@@ -115,18 +136,24 @@ public class Philosopher {
         }
     }
 
-    private void release(int fork) {
-        try {
-            supervisor.release(fork, id);
-        } catch (RestClientException e) {
-            log.warn("[P{}] impossible de rendre F{} : {}", id, fork, e.getMessage());
+    // Sections 3.1 / 3.2 : tout ou rien -> on ne garde jamais une seule fourchette
+    private void acquirePair() throws InterruptedException {
+        while (running) {
+            try {
+                if (supervisor.takePair(id)) {
+                    heldForks.add(leftFork());
+                    heldForks.add(rightFork());
+                    log.info("[P{}] a obtenu F{} et F{}", id, leftFork(), rightFork());
+                    return;
+                }
+            } catch (RestClientException e) {
+                log.warn("[P{}] superviseur injoignable : {}", id, e.getMessage());
+            }
+            Thread.sleep(retryMs);
         }
-        heldForks.remove(fork);
     }
 
-    private boolean useSupervisor() {
-        return "supervisor".equalsIgnoreCase(mode);
-    }
+    // ===================== Utilitaires =====================
 
     private int leftFork() {
         return id;

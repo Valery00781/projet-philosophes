@@ -5,5 +5,6 @@ server:
   port: 9100
 
 supervisor:
-  forks: 5              # autant de fourchettes que de philosophes
-  naive-delay-ms: 0     # mettre 300 pour rendre la condition de course visible
+  forks: 5
+  naive-delay-ms: 0     # 300 pour rendre les conditions de course visibles
+  lock: true            # true = section 3.2 (verrou) ; false = section 3.1 (sans verrou)
