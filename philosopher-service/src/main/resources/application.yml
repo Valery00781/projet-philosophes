@@ -22,6 +22,7 @@ philosopher:
   eat-max-ms: 2000
   retry-ms: 200                     # délai avant de redemander une fourchette refusée
   pause-between-forks-ms: 0         # mettre 2000 pour provoquer l'interblocage
+  unavailable-backoff-ms: 2000      # attente après un fallback (superviseur indisponible)
 
 eureka:
   client:
@@ -31,3 +32,36 @@ eureka:
   instance:
     lease-renewal-interval-in-seconds: 5      # heartbeat toutes les 5 s
     lease-expiration-duration-in-seconds: 15  # retiré de l'annuaire après 15 s sans nouvelles
+
+resilience4j:
+  timelimiter:
+    instances:
+      supervisor:
+        timeout-duration: 2s              # une demande de fourchettes ne doit pas dépasser 2 s
+        cancel-running-future: true
+  retry:
+    instances:
+      supervisor:
+        max-attempts: 3                   # 3 tentatives au total
+        wait-duration: 500ms
+        ignore-exceptions:                # inutile de retenter si le circuit est ouvert
+          - io.github.resilience4j.circuitbreaker.CallNotPermittedException
+      supervisorRelease:
+        max-attempts: 3
+        wait-duration: 500ms
+  circuitbreaker:
+    instances:
+      supervisor:
+        sliding-window-type: COUNT_BASED
+        sliding-window-size: 5
+        minimum-number-of-calls: 5        # sinon 100 par défaut : le CB ne s'ouvrirait jamais en test
+        failure-rate-threshold: 50
+        wait-duration-in-open-state: 10s
+        permitted-number-of-calls-in-half-open-state: 2
+        automatic-transition-from-open-to-half-open-enabled: true
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,circuitbreakers,circuitbreakerevents,retries,retryevents,timelimiters

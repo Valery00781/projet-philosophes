@@ -8,6 +8,7 @@ import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClientException;
+import java.util.concurrent.ExecutionException;
 
 import java.util.Set;
 import java.util.TreeSet;
@@ -29,6 +30,7 @@ public class Philosopher {
     private final LamportClock clock;
     private final EventPublisher publisher;
     private final SupervisorClient supervisor;
+    private final long unavailableBackoffMs;
 
     private volatile State state = State.THINKING;
     private volatile boolean running = true;
@@ -44,6 +46,7 @@ public class Philosopher {
                        @Value("${philosopher.eat-max-ms}") int eatMax,
                        @Value("${philosopher.retry-ms}") long retryMs,
                        @Value("${philosopher.pause-between-forks-ms}") long pauseBetweenForksMs,
+                       @Value("${philosopher.unavailable-backoff-ms}") long unavailableBackoffMs,
                        LamportClock clock,
                        EventPublisher publisher,
                        SupervisorClient supervisor) {
@@ -56,6 +59,7 @@ public class Philosopher {
         this.eatMax = eatMax;
         this.retryMs = retryMs;
         this.pauseBetweenForksMs = pauseBetweenForksMs;
+        this.unavailableBackoffMs = unavailableBackoffMs;
         this.clock = clock;
         this.publisher = publisher;
         this.supervisor = supervisor;
@@ -114,7 +118,7 @@ public class Philosopher {
                 case "pair" -> supervisor.releasePair(id);
                 default -> { }
             }
-        } catch (RestClientException e) {
+        } catch (RuntimeException e) {
             log.warn("[P{}] impossible de rendre les fourchettes : {}", id, e.getMessage());
         }
         heldForks.clear();
@@ -129,27 +133,40 @@ public class Philosopher {
                     log.info("[P{}] a obtenu F{} (tient {})", id, fork, heldForks);
                     return;
                 }
-            } catch (RestClientException e) {
+            } catch (RuntimeException e) {
                 log.warn("[P{}] superviseur injoignable : {}", id, e.getMessage());
             }
             Thread.sleep(retryMs);
         }
     }
 
-    // Sections 3.1 / 3.2 : tout ou rien -> on ne garde jamais une seule fourchette
+       // Sections 3.1 / 3.2 + résilience : tout ou rien, protégé par Resilience4j
     private void acquirePair() throws InterruptedException {
         while (running) {
+            PairResult result;
             try {
-                if (supervisor.takePair(id)) {
+                result = supervisor.takePair(id).get();      // attend le résultat (au plus ~2 s par tentative)
+            } catch (ExecutionException | RuntimeException e) {
+                result = PairResult.UNAVAILABLE;
+            }
+
+            switch (result) {
+                case GRANTED -> {
                     heldForks.add(leftFork());
                     heldForks.add(rightFork());
                     log.info("[P{}] a obtenu F{} et F{}", id, leftFork(), rightFork());
                     return;
                 }
-            } catch (RestClientException e) {
-                log.warn("[P{}] superviseur injoignable : {}", id, e.getMessage());
+                case REFUSED -> Thread.sleep(retryMs);       // fourchettes occupées : on redemande vite
+                case UNAVAILABLE -> {
+                    // Plan B : le superviseur a peut-être accordé la paire sans qu'on reçoive la réponse
+                    // (réponse trop lente). On rend "au cas où" pour ne pas bloquer les voisins,
+                    // puis on attend plus longtemps avant de réessayer.
+                    supervisor.releasePair(id);
+                    log.warn("[P{}] mode dégradé : nouvel essai dans {} ms", id, unavailableBackoffMs);
+                    Thread.sleep(unavailableBackoffMs);
+                }
             }
-            Thread.sleep(retryMs);
         }
     }
 

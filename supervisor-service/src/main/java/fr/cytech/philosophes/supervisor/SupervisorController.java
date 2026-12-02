@@ -17,11 +17,16 @@ public class SupervisorController {
     private static final Logger log = LoggerFactory.getLogger(SupervisorController.class);
     private final ForkTable table;
     private final boolean lockEnabled;
+    private final long slowMs;
 
-    public SupervisorController(ForkTable table, @Value("${supervisor.lock}") boolean lockEnabled) {
+    public SupervisorController(ForkTable table,
+                                @Value("${supervisor.lock}") boolean lockEnabled,
+                                @Value("${supervisor.slow-ms}") long slowMs) {
         this.table = table;
         this.lockEnabled = lockEnabled;
-        log.info("[SUPERVISEUR] verrou {}", lockEnabled ? "ACTIVÉ (section 3.2)" : "DÉSACTIVÉ (section 3.1)");
+        this.slowMs = slowMs;
+        log.info("[SUPERVISEUR] verrou {} | réponses retardées de {} ms",
+                lockEnabled ? "ACTIVÉ (3.2)" : "DÉSACTIVÉ (3.1)", slowMs);
     }
 
     @GetMapping
@@ -37,7 +42,7 @@ public class SupervisorController {
         return result;
     }
 
-    // ---------- Section 2 : une fourchette à la fois ----------
+    // ---------- Section 2 ----------
 
     @GetMapping("/{fork}/available")
     public boolean available(@PathVariable int fork) {
@@ -62,16 +67,19 @@ public class SupervisorController {
         }
     }
 
-    // ---------- Sections 3.1 / 3.2 : les deux fourchettes d'un coup ----------
+    // ---------- Sections 3.1 / 3.2 ----------
 
-    // POST /forks/pair/take?philosopher=2  -> F2 et F3 d'un coup, ou rien
     @PostMapping("/pair/take")
-    public boolean takePair(@RequestParam int philosopher) {
+    public boolean takePair(@RequestParam int philosopher) throws InterruptedException {
         int left = philosopher, right = (philosopher + 1) % table.size();
         boolean ok = lockEnabled
                 ? table.takeBothLocked(left, right, philosopher)
                 : table.takeBothUnlocked(left, right, philosopher);
         log.info("[SUPERVISEUR] P{} demande F{}+F{} -> {}", philosopher, left, right, ok ? "ACCORDÉES" : "refusées");
+        // Simule un superviseur lent / un réseau lent : la décision est prise, mais la réponse tarde
+        if (slowMs > 0) {
+            Thread.sleep(slowMs);
+        }
         return ok;
     }
 
@@ -81,8 +89,7 @@ public class SupervisorController {
         if (table.releaseBoth(left, right, philosopher)) {
             log.info("[SUPERVISEUR] P{} rend F{}+F{}", philosopher, left, right);
         } else {
-            log.warn("[SUPERVISEUR] INCOHÉRENCE : P{} rend F{}+F{} mais ne les tient pas (F{}={}, F{}={})",
-                    philosopher, left, right, left, table.holder(left), right, table.holder(right));
+            log.info("[SUPERVISEUR] P{} rend F{}+F{} : il ne les tenait pas (rien à faire)", philosopher, left, right);
         }
     }
 }
